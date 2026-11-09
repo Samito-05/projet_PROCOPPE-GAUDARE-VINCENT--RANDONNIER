@@ -16,6 +16,7 @@
   <name>Diner of philosophers - parent</name>
 
   <modules>
+    <module>common</module>
   </modules>
 
   <properties>
