@@ -1,0 +1,13 @@
+server.port: ${PORT:8080}
+spring.application.name: philosopher-service
+management.endpoints.web.exposure.include: health,info,metrics,prometheus
+spring.kafka:
+  bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+  producer:
+    key-serializer: org.apache.kafka.common.serialization.StringSerializer
+    value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+    properties:
+      spring.json.add.type.headers: false
+      max.block.ms: 2000          # never block a philosopher for long when the broker is down
+      delivery.timeout.ms: 5000
+      request.timeout.ms: 2000
