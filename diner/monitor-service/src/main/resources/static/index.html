@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dîner des philosophes</title>
+<style>
+  :root { --think:#4b6584; --hungry:#b7791f; --eat:#2f855a; --bad:#c53030; --line:#e5e7eb; --mute:#6b7280; }
+  * { box-sizing:border-box; }
+  body { font:15px/1.5 system-ui, sans-serif; margin:0; color:#111; background:#fff; }
+  main { max-width:900px; margin:0 auto; padding:24px; }
+  header { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; }
+  h1 { font-size:20px; font-weight:600; margin:0; }
+  h2 { font-size:13px; font-weight:600; text-transform:uppercase; letter-spacing:.05em; color:var(--mute); margin:28px 0 8px; }
+  button { font:inherit; padding:4px 10px; border:1px solid var(--line); background:#fff; border-radius:4px; cursor:pointer; }
+  #status { margin:16px 0 0; padding:8px 12px; border-left:3px solid var(--eat); background:#f7faf8; }
+  #status.bad { border-color:var(--bad); background:#fdf3f3; color:var(--bad); font-weight:600; }
+  .row { display:flex; align-items:center; gap:12px; padding:8px 0; border-bottom:1px solid var(--line); }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--think); flex:none; }
+  .HUNGRY .dot { background:var(--hungry); } .EATING .dot { background:var(--eat); }
+  .name { width:110px; } .state { width:90px; font-weight:600; } .meta { color:var(--mute); }
+  .forks { display:flex; flex-wrap:wrap; gap:6px; }
+  .fork { padding:2px 8px; border:1px solid var(--line); border-radius:4px; color:var(--mute); }
+  .fork.taken { border-color:var(--eat); color:var(--eat); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:4px 8px; border-bottom:1px solid var(--line); } th { color:var(--mute); font-weight:500; }
+  .hint { color:var(--mute); font-size:13px; margin-top:8px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Dîner des philosophes</h1>
+    <button onclick="reset()">Remettre à zéro</button>
+  </header>
+  <div id="status">En attente d'événements.</div>
+
+  <h2>Philosophes</h2>
+  <div id="philosophers"></div>
+  <p class="hint">Bleu : pense. Orange : a faim, attend ses fourchettes. Vert : mange.
+     L'horloge est locale à chaque philosophe : elle ordonne ses propres événements, pas ceux des autres.</p>
+
+  <h2>Fourchettes</h2>
+  <div id="forks" class="forks"></div>
+
+  <h2>Derniers événements</h2>
+  <table>
+    <thead><tr><th>Philosophe</th><th>Événement</th><th>Horloge</th><th>Fourchettes</th><th>Heure</th></tr></thead>
+    <tbody id="log"></tbody>
+  </table>
+</main>
+<script>
+const LABEL = { THINKING:'Pense', HUNGRY:'A faim', EATING:'Mange' };
+async function refresh() {
+  const box = document.getElementById('status');
+  try {
+    const s = await (await fetch('/api/state')).json();
+    if (s.violations.length) {
+      box.className = 'bad';
+      box.textContent = 'Exclusion mutuelle violée : ' + s.violations.map(v =>
+        `fourchette ${v.fork} utilisée en même temps par P${v.philosopherA} et P${v.philosopherB}`).join(' ; ');
+    } else {
+      box.className = '';
+      box.textContent = `Aucune violation détectée (${s.totalEvents} événements reçus).`;
+    }
+    document.getElementById('philosophers').innerHTML = s.philosophers.map(p =>
+      `<div class="row ${p.state}"><span class="dot"></span><span class="name">Philosophe ${p.id}</span>
+       <span class="state">${LABEL[p.state]}</span>
+       <span class="meta">${p.meals} repas, horloge ${p.clock}${p.state === 'EATING' && p.forks.length ? ', fourchettes ' + p.forks.join(' et ') : ''}</span></div>`).join('');
+    const ids = new Set(Object.keys(s.forkHolders));
+    s.philosophers.forEach(p => p.forks.forEach(f => ids.add(String(f))));
+    document.getElementById('forks').innerHTML = [...ids].sort((a, b) => a - b).map(f => {
+      const h = s.forkHolders[f];
+      return `<span class="fork ${h !== undefined ? 'taken' : ''}">F${f} ${h !== undefined ? 'prise par P' + h : 'libre'}</span>`;
+    }).join('');
+    document.getElementById('log').innerHTML = s.recent.slice(0, 12).map(e =>
+      `<tr><td>P${e.philosopherId}</td><td>${e.type}</td><td>${e.clock}</td><td>${e.forks.join(', ')}</td><td>${new Date(e.wallTimeMs).toLocaleTimeString()}</td></tr>`).join('');
+  } catch (e) { box.className = 'bad'; box.textContent = 'Moniteur injoignable.'; }
+}
+async function reset() { await fetch('/api/reset', { method:'POST' }); refresh(); }
+setInterval(refresh, 500); refresh();
+</script>
+</body>
+</html>
