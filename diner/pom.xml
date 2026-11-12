@@ -17,6 +17,7 @@
 
   <modules>
     <module>common</module>
+    <module>monitor-service</module>
     <module>philosopher-service</module>
   </modules>
 
