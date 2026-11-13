@@ -1,0 +1,3 @@
+server.port: ${PORT:8091}
+spring.application.name: supervisor-service
+management.endpoints.web.exposure.include: health,info,metrics
