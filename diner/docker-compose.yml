@@ -1,0 +1,78 @@
+# Start everything:            docker compose up --build
+# Choose the strategy:         MODE=TOKEN | ZOOKEEPER | SUPERVISED_LOCKED | SUPERVISED_NAIVE | NONE   (default TOKEN)
+# Dashboard:                   http://localhost:8090
+# Master-Worker (philosopher 0 = Master):  curl 'http://localhost:8100/master/degrees?nodes=100000&edges=1000000'
+x-philosopher: &philosopher
+  build: { context: ., args: { MODULE: philosopher-service } }
+  restart: unless-stopped
+  depends_on: [monitor, kafka, zookeeper, supervisor]
+  environment: &philosopher-env
+    PHILOSOPHER_MODE: ${MODE:-TOKEN}
+    PHILOSOPHER_COUNT: 5
+    PHILOSOPHER_PEERS: http://philosopher-0:8080,http://philosopher-1:8080,http://philosopher-2:8080,http://philosopher-3:8080,http://philosopher-4:8080
+    PHILOSOPHER_SUPERVISOR_URL: http://supervisor:8091
+    PHILOSOPHER_ZOOKEEPER_CONNECT: zookeeper:2181
+    PHILOSOPHER_EVENT_TRANSPORT: kafka          # events to the monitor go through Kafka (asynchronous, ordered per philosopher)
+    SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs      # JSON logs, one line per event: easy to ship to any log stack
+  healthcheck: &health
+    test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health"]
+    interval: 5s
+    timeout: 3s
+    retries: 20
+
+services:
+  zookeeper:
+    image: zookeeper:3.9
+    restart: unless-stopped
+  kafka:
+    image: apache/kafka:3.9.0                    # KRaft mode: no ZooKeeper needed by Kafka itself
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+  monitor:
+    build: { context: ., args: { MODULE: monitor-service } }
+    restart: unless-stopped
+    depends_on: [kafka]
+    ports: ["8090:8090"]
+    environment:
+      MONITOR_KAFKA_ENABLED: "true"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+    healthcheck: { test: ["CMD", "curl", "-fs", "http://localhost:8090/actuator/health"], interval: 5s, timeout: 3s, retries: 20 }
+  supervisor:
+    build: { context: ., args: { MODULE: supervisor-service } }
+    restart: unless-stopped
+    ports: ["8091:8091"]
+    environment:
+      SUPERVISOR_MODE: ${SUPERVISOR_MODE:-locked}     # naive (parts 2-3.1) or locked (3.2)
+      SUPERVISOR_FORKS: 5
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+  philosopher-0:
+    <<: *philosopher
+    ports: ["8100:8080"]
+    environment: { <<: *philosopher-env, PHILOSOPHER_ID: 0 }
+  philosopher-1:
+    <<: *philosopher
+    ports: ["8101:8080"]
+    environment: { <<: *philosopher-env, PHILOSOPHER_ID: 1 }
+  philosopher-2:
+    <<: *philosopher
+    ports: ["8102:8080"]
+    environment: { <<: *philosopher-env, PHILOSOPHER_ID: 2 }
+  philosopher-3:
+    <<: *philosopher
+    ports: ["8103:8080"]
+    environment: { <<: *philosopher-env, PHILOSOPHER_ID: 3 }
+  philosopher-4:
+    <<: *philosopher
+    ports: ["8104:8080"]
+    environment: { <<: *philosopher-env, PHILOSOPHER_ID: 4 }
