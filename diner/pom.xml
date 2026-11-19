@@ -20,6 +20,7 @@
     <module>monitor-service</module>
     <module>supervisor-service</module>
     <module>philosopher-service</module>
+    <module>integration-tests</module>
   </modules>
 
   <properties>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>fr.cytech.diner</groupId>
+    <artifactId>diner-parent</artifactId>
+    <version>1.0.0</version>
+  </parent>
+  <artifactId>integration-tests</artifactId>
+  <name>integration tests (several real Spring Boot services in one JVM)</name>
+  <properties><excludedGroups>benchmark</excludedGroups></properties>
+  <dependencies>
+    <dependency><groupId>fr.cytech.diner</groupId><artifactId>monitor-service</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+    <dependency><groupId>fr.cytech.diner</groupId><artifactId>supervisor-service</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+    <dependency><groupId>fr.cytech.diner</groupId><artifactId>philosopher-service</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
+  </dependencies>
+  <build>
+    <plugins>
+      <!-- the benchmark is slow and prints measurements: run it on demand with  -Dgroups=benchmark -DexcludedGroups=none -->
+      <plugin><artifactId>maven-surefire-plugin</artifactId><configuration><argLine>-Xmx5g</argLine></configuration></plugin>
+    </plugins>
+  </build>
+</project>
