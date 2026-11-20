@@ -1,0 +1,34 @@
+# StatefulSet, not Deployment: each philosopher needs a STABLE identity (its id = pod ordinal) and a stable DNS name,
+# because the token of fork i is owned by philosopher i and peers address each other by name.
+apiVersion: v1
+kind: Service
+metadata: { name: philosophers, namespace: diner }   # headless: gives philosopher-N.philosophers
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true     # peers must reach each other while starting (messages are retransmitted anyway)
+  selector: { app: philosopher }
+  ports: [{ port: 8080 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: philosopher, namespace: diner }
+spec:
+  serviceName: philosophers
+  replicas: 5
+  podManagementPolicy: Parallel      # start all philosophers together
+  selector: { matchLabels: { app: philosopher } }
+  template:
+    metadata:
+      labels: { app: philosopher }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/path: /actuator/prometheus, prometheus.io/port: "8080" }
+    spec:
+      containers:
+        - name: philosopher
+          image: diner/philosopher-service:latest
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "export PHILOSOPHER_ID=${HOSTNAME##*-}; exec java -jar /app/app.jar"]   # pod philosopher-3 -> id 3
+          ports: [{ containerPort: 8080 }]
+          envFrom: [{ configMapRef: { name: diner-config } }]
+          readinessProbe: { httpGet: { path: /actuator/health, port: 8080 }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /actuator/health, port: 8080 }, initialDelaySeconds: 30, periodSeconds: 10 }
+          resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 512Mi } }

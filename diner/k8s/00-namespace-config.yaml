@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Namespace
+metadata: { name: diner }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: diner-config, namespace: diner }
+data:
+  PHILOSOPHER_MODE: "TOKEN"              # TOKEN | ZOOKEEPER | SUPERVISED_LOCKED | SUPERVISED_NAIVE | NONE
+  PHILOSOPHER_COUNT: "5"
+  # Stable DNS names given by the StatefulSet + headless service: <pod>.<service>.<namespace>
+  PHILOSOPHER_PEERS: "http://philosopher-0.philosophers:8080,http://philosopher-1.philosophers:8080,http://philosopher-2.philosophers:8080,http://philosopher-3.philosophers:8080,http://philosopher-4.philosophers:8080"
+  PHILOSOPHER_SUPERVISOR_URL: "http://supervisor:8091"
+  PHILOSOPHER_ZOOKEEPER_CONNECT: "zookeeper:2181"
+  PHILOSOPHER_EVENT_TRANSPORT: "kafka"
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
+  LOGGING_STRUCTURED_FORMAT_CONSOLE: "ecs"
