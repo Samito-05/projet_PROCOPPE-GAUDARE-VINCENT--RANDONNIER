@@ -1,0 +1,36 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+defaults:
+  run: { working-directory: diner }
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: maven }
+      - name: Build + unit tests + integration tests
+        run: ./mvnw -B verify
+      - name: Keep the test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: test-reports, path: "diner/**/target/surefire-reports" }
+  docker:
+    needs: build-test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: { module: [philosopher-service, monitor-service, supervisor-service] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image ${{ matrix.module }}
+        uses: docker/build-push-action@v6
+        with:
+          context: diner
+          build-args: MODULE=${{ matrix.module }}
+          push: false
+          tags: diner/${{ matrix.module }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
