@@ -22,3 +22,11 @@ Avec Docker : `cd diner && MODE=TOKEN docker compose up --build`
 ```bash
 cd diner && ./mvnw verify
 ```
+
+## Master-Worker
+
+Le philosophe 0 joue le rôle de Master :
+
+```bash
+curl 'http://localhost:8100/master/degrees?nodes=100000&edges=1000000'
+```
